@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サムネダウンローダー</title>
+<style>
+body {
+  font-family: sans-serif;
+  background: #10131c;
+  color: white;
+  text-align: center;
+  padding: 30px 15px;
+}
+h1 { color: #65baff; }
+input {
+  width: 90%;
+  padding: 14px;
+  border-radius: 10px;
+  border: none;
+  margin: 12px 0;
+}
+button {
+  padding: 14px 24px;
+  border: 0;
+  border-radius: 10px;
+  background: #318cff;
+  color: white;
+  font-size: 16px;
+}
+img {
+  max-width: 100%;
+  margin-top: 20px;
+  border-radius: 10px;
+}
+</style>
+</head>
+<body>
+<h1>サムネダウンローダー</h1>
+<p>YouTubeのURLを貼り付けてね！</p>
+<input id="url" placeholder="YouTubeのURL">
+<br>
+<button onclick="getThumb()">サムネイル取得</button>
+<div id="result"></div>
+<script>
+function getThumb() {
+ const url = document.getElementById("url").value.trim();
+ const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|live\/|shorts\/))([a-zA-Z0-9_-]{11})/);
+ if (!match) {
+   alert("正しいYouTube URLを入力してね");
+   return;
+ }
+ const id = match[1];
+ const image = "https://img.youtube.com/vi/" + id + "/maxresdefault.jpg";
+ document.getElementById("result").innerHTML =
+ '<img src="' + image + '" alt="サムネイル">' +
+ '<br><br><a href="' + image + '" download><button>画像を保存</button></a>';
+}
+</script>
+</body>
+</html>
