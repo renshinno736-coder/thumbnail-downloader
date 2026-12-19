@@ -5,59 +5,176 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>サムネダウンローダー</title>
+<title>YouTube画像ダウンローダー</title>
 <style>
 body {
   font-family: sans-serif;
-  background: #10131c;
-  color: white;
+  background: #f1f4f9;
+  padding: 20px;
   text-align: center;
-  padding: 30px 15px;
 }
-h1 { color: #65baff; }
+.box {
+  background: white;
+  padding: 20px;
+  border-radius: 15px;
+  margin: 15px auto;
+  max-width: 450px;
+}
 input {
-  width: 90%;
-  padding: 14px;
-  border-radius: 10px;
-  border: none;
-  margin: 12px 0;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  margin: 10px 0;
 }
 button {
-  padding: 14px 24px;
-  border: 0;
-  border-radius: 10px;
-  background: #318cff;
+  background: #1677e8;
   color: white;
+  border: none;
+  padding: 13px;
+  border-radius: 8px;
+  width: 100%;
+  margin: 7px 0;
   font-size: 16px;
 }
 img {
   max-width: 100%;
-  margin-top: 20px;
   border-radius: 10px;
+  margin-top: 15px;
 }
+p { overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
-<h1>サムネダウンローダー</h1>
-<p>YouTubeのURLを貼り付けてね！</p>
-<input id="url" placeholder="YouTubeのURL">
-<br>
-<button onclick="getThumb()">サムネイル取得</button>
-<div id="result"></div>
+
+<h2>YouTube画像ダウンローダー</h2>
+
+<div class="box">
+<h3>動画サムネイル保存</h3>
+<input id="videoUrl" placeholder="YouTube動画URL">
+<button onclick="getThumbnail()">サムネイル取得</button>
+<div id="videoResult"></div>
+</div>
+
+<div class="box">
+<h3>チャンネルアイコン保存</h3>
+<input id="channelUrl" placeholder="YouTubeチャンネルURL">
+<button onclick="getIcon()">アイコン取得</button>
+<div id="iconResult"></div>
+</div>
+
 <script>
-function getThumb() {
- const url = document.getElementById("url").value.trim();
- const match = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|live\/|shorts\/))([a-zA-Z0-9_-]{11})/);
- if (!match) {
-   alert("正しいYouTube URLを入力してね");
-   return;
- }
- const id = match[1];
- const image = "https://img.youtube.com/vi/" + id + "/maxresdefault.jpg";
- document.getElementById("result").innerHTML =
- '<img src="' + image + '" alt="サムネイル">' +
- '<br><br><a href="' + image + '" download><button>画像を保存</button></a>';
+function getVideoId(url) {
+  try {
+    const u = new URL(url);
+    if (u.hostname.includes("youtu.be")) {
+      return u.pathname.split("/")[1];
+    }
+    if (u.searchParams.get("v")) {
+      return u.searchParams.get("v");
+    }
+    const m = u.pathname.match(/\/(?:shorts|embed|live)\/([^/?]+)/);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+function getThumbnail() {
+  const url = document.getElementById("videoUrl").value.trim();
+  const id = getVideoId(url);
+  const result = document.getElementById("videoResult");
+
+  if (!id) {
+    result.innerHTML = "<p>正しい動画URLを入力してね。</p>";
+    return;
+  }
+
+  const images = [
+    "maxresdefault.jpg",
+    "sddefault.jpg",
+    "hqdefault.jpg"
+  ];
+
+  let index = 0;
+  const img = document.createElement("img");
+  const link = document.createElement("a");
+  const button = document.createElement("button");
+
+  function loadNext() {
+    if (index >= images.length) {
+      result.innerHTML = "<p>画像を取得できませんでした。</p>";
+      return;
+    }
+    img.src = "https://i.ytimg.com/vi/" + id + "/" + images[index++];
+  }
+
+  img.onload = () => {
+    if (img.naturalWidth <= 120) {
+      loadNext();
+      return;
+    }
+    link.href = img.src;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "画像を開いて保存";
+    button.textContent = "画像を開く";
+    button.onclick = () => window.open(img.src, "_blank");
+    result.replaceChildren(img, link, button);
+  };
+
+  img.onerror = loadNext;
+  result.replaceChildren();
+  loadNext();
+}
+
+async function getIcon() {
+  const url = document.getElementById("channelUrl").value.trim();
+  const result = document.getElementById("iconResult");
+
+  result.innerHTML = "<p>取得中...</p>";
+
+  try {
+    const parsed = new URL(url);
+
+    if (!parsed.hostname.includes("youtube.com")) {
+      throw new Error("YouTubeのチャンネルURLを入力してね。");
+    }
+
+    const proxy =
+      "https://api.allorigins.win/raw?url=" +
+      encodeURIComponent(url);
+
+    const response = await fetch(proxy);
+    if (!response.ok) throw new Error("取得できませんでした。");
+
+    const html = await response.text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+
+    const image =
+      doc.querySelector('meta[property="og:image"]')?.content ||
+      doc.querySelector('meta[name="twitter:image"]')?.content;
+
+    if (!image) throw new Error("アイコンが見つかりませんでした。");
+
+    const img = document.createElement("img");
+    img.src = image;
+    img.alt = "チャンネルアイコン";
+
+    const button = document.createElement("button");
+    button.textContent = "アイコン画像を開く";
+    button.onclick = () => window.open(image, "_blank");
+
+    result.replaceChildren(img, button);
+
+  } catch (error) {
+    result.innerHTML =
+      "<p>取得できませんでした。</p><p>" +
+      error.message + "</p><p>時間をおいて再度試してね。</p>";
+  }
 }
 </script>
+
 </body>
 </html>
